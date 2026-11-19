@@ -573,7 +573,7 @@ define build_cmhg
   ifeq ($$(findstring $$(BUILDDIR)/$2,$$(BUILDFILES)),)
     $$(BUILDDIR)/$2: $$(BUILDDIR)/stamp $1
 	$$(VQ)$$(ECHO) $$(ECHOFLAGS) "    CMHG: $1"
-	$$(Q)$$(CMHG) $$(CMHGFLAGS) $1 -o $$@
+	$$(Q)$$(CMHG) $$(CMHGFLAGS) -d $$(@:.o=.h) $1 -o $$@
 
     BUILDFILES += $$(BUILDDIR)/$2
   endif
