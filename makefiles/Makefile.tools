@@ -164,7 +164,7 @@ else
       # Can't build modules with this [arm-riscos-gnueabi(hf)] toolchain
       CMHG ?= echo
     else
-      CMHG ?= PATH="$(GCCSDK_INSTALL_CROSSBIN):$(PATH)" $(GCCSDK_INSTALL_CROSSBIN)/cmunge
+      CMHG ?= PATH="$(toolpath_):$(PATH)" $(toolpath_)cmunge
     endif
     GENHTML ?= echo
     LCOV ?= echo
