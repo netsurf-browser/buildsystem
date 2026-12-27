@@ -6,7 +6,7 @@
 
 # Component settings
 COMPONENT := buildsystem
-COMPONENT_VERSION := 1.10
+COMPONENT_VERSION := 1.11
 
 .PHONY:all usage install dist clean distclean test
 
