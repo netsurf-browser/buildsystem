@@ -15,8 +15,9 @@ ifeq ($(SANITIZE_OK),yes)
 else
   export AFL_HARDEN := yes
 endif
-export AFL_LLVM_CMPLOG := yes
 export AFL_AUTORESUME := yes
+export AFL_CMPLOG_ONLY_NEW := yes
+export AFL_QUIET := yes
 
 # Override CC/CXX to engage afl-cc to build
 ifneq ($(shell command -v ld.lld),)
@@ -45,13 +46,20 @@ endif
 ifneq ($5,)
 afl_$1_args := $$(afl_$1_args) -G $5
 endif
+ifneq ($$(wildcard $$(addprefix $$(BUILDDIR)/,$1.cmplog)),)
+afl_$1_args := $$(afl_$1_args) -c $$(addprefix $$(BUILDDIR)/,$1.cmplog)
+endif
 
 .PHONY: afl_$1 aflcov_$1 aflmin_$1
 afl_$1: $$(addprefix $$(BUILDDIR)/,$1)
+ifeq ($$(AFL_LLVM_CMPLOG),)
 	$$(Q)afl-fuzz -V $$(FUZZ_DURATION) -i $2 -o $$(FUZZDIR)/afl_$1 \
 		$$(afl_$1_args) -- $$<
 	$$(Q)find $$(FUZZDIR)/afl_$1/default/crashes -mindepth 1 -maxdepth 1 -print
 	$$(Q)test -n "$$$$(find $$(FUZZDIR)/afl_$1/default/crashes -maxdepth 0 -empty)"
+else
+	$$(Q)$$(MV) $$< $$<.cmplog
+endif
 
 aflcov_$1: $$(addprefix $$(BUILDDIR)/,$1)
 ifneq ($$(wildcard $$(FUZZDIR)/afl_$1),)
