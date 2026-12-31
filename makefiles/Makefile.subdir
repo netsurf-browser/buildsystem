@@ -4,6 +4,7 @@
 #
 # DIR_SOURCES		List of source files in this directory
 # DIR_TEST_ITEMS	List of test items in this directory
+# DIR_FUZZ_ITEMS	List of fuzz items in this directory
 # DIR_INSTALL_ITEMS	Items to install in form <destination>:<file1>;<file2>
 #
 # Toolchain is provided by top-level makefile
@@ -28,6 +29,9 @@
 # DISTCLEAN_ITEMS	The list of items to remove for "make distclean"
 # TEST_ITEMS		The list of items to build for "make test"
 # TEST_TARGETS		The list of target names to run for "make test"
+# FUZZ_TARGETS		The list of target names to run for "make fuzz"
+# FUZZ_COVERAGE_TARGETS	The list of target names to run for "make fuzzcoverage"
+# FUZZ_MINIMIZE_TARGETS	The list of target names to run for "make fuzzminimize"
 # INSTALL_ITEMS		The list of items to (un)install
 #
 # SOURCES		The list of sources to build for $(COMPONENT)
@@ -86,6 +90,19 @@ ifeq ($(WANT_TEST),yes)
 			$(foreach TEST,$(TEST_ITEMS_$(d)),$(binary_name)))
 	$(Q)$(SHAREDLDPATH) TEST_OUTPUT_ON_FAILURE=1 \
 		$(TESTRUNNER) $(BUILDDIR) $(CURDIR)/$< $(subst /,_,$<) $(EXEEXT)
+
+    ifeq ($(WANT_TEST),yes)
+      ifneq ($(DIR_FUZZ_ITEMS),)
+        binary = $(subst /,_,$(addprefix $(d),$(word 1, $(subst :, ,$(ITEM)))))
+        datadir = $(addprefix $(d),$(word 2,$(subst :, ,$(ITEM))))
+        dictionary = $(filter-out %!,$(addprefix $(d),$(word 3,$(subst :, ,$(ITEM)))))
+        datafmt = $(filter-out %!,$(word 4,$(subst :, ,$(ITEM))))
+        maxlen = $(filter-out %!,$(word 5,$(subst :, ,$(ITEM))))
+
+        $(eval $(foreach ITEM,$(DIR_FUZZ_ITEMS), \
+		$(call create_fuzzer_targets,$(binary),$(datadir),$(dictionary),$(datafmt),$(maxlen))))
+      endif
+    endif
   endif
 endif
 
@@ -120,6 +137,7 @@ endif
 # Reset the inputs
 DIR_SOURCES :=
 DIR_TEST_ITEMS :=
+DIR_FUZZ_ITEMS :=
 DIR_INSTALL_ITEMS :=
 
 # Now include any children we may have

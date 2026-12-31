@@ -1,0 +1,76 @@
+# Set up for AFL++
+
+# Export the compiler we would have used such that
+# AFL works with cross-compilation. There's no need
+# to do this if we would have used the default compiler.
+ifdef CC__
+  export AFL_CC := $(CC__)
+endif
+ifdef CXX__
+  export AFL_CXX := $(CXX__)
+endif
+ifeq ($(SANITIZE_OK),yes)
+  export AFL_USE_ASAN := yes
+  export AFL_USE_UBSAN := yes
+else
+  export AFL_HARDEN := yes
+endif
+export AFL_AUTORESUME := yes
+export AFL_CMPLOG_ONLY_NEW := yes
+export AFL_QUIET := yes
+
+# Override CC/CXX to engage afl-cc to build
+ifneq ($(shell command -v ld.lld),)
+# LTO requires the LLVM linker
+CC := afl-clang-lto
+CXX := afl-clang-lto++
+else
+CC := afl-clang-fast
+CXX := afl-clang-fast++
+endif
+
+# Finally, define the macro to generate the fuzzer targets
+# Inputs: test-binary input-dir dictionary input-format max-length
+define create_fuzzer_targets
+FUZZ_TARGETS := $$(FUZZ_TARGETS) afl_$1
+FUZZ_COVERAGE_TARGETS := $$(FUZZ_COVERAGE_TARGETS) aflcov_$1
+FUZZ_MINIMIZE_TARGETS := $$(FUZZ_MINIMIZE_TARGETS) aflmin_$1
+
+afl_$1_args :=
+ifneq ($3,)
+afl_$1_args := $$(afl_$1_args) -x $3
+endif
+ifneq ($4,)
+afl_$1_args := $$(afl_$1_args) -a $4
+endif
+ifneq ($5,)
+afl_$1_args := $$(afl_$1_args) -G $5
+endif
+ifneq ($$(wildcard $$(addprefix $$(BUILDDIR)/,$1.cmplog)),)
+afl_$1_args := $$(afl_$1_args) -c $$(addprefix $$(BUILDDIR)/,$1.cmplog)
+endif
+
+.PHONY: afl_$1 aflcov_$1 aflmin_$1
+afl_$1: $$(addprefix $$(BUILDDIR)/,$1)
+ifeq ($$(AFL_LLVM_CMPLOG),)
+	$$(Q)afl-fuzz -V $$(FUZZ_DURATION) -i $2 -o $$(FUZZDIR)/afl_$1 \
+		$$(afl_$1_args) -- $$<
+	$$(Q)find $$(FUZZDIR)/afl_$1/default/crashes -mindepth 1 -maxdepth 1 -print
+	$$(Q)test -n "$$$$(find $$(FUZZDIR)/afl_$1/default/crashes -maxdepth 0 -empty)"
+else
+	$$(Q)$$(MV) $$< $$<.cmplog
+endif
+
+aflcov_$1: $$(addprefix $$(BUILDDIR)/,$1)
+ifneq ($$(wildcard $$(FUZZDIR)/afl_$1),)
+	$$(Q)afl-showmap -C -i $$(FUZZDIR)/afl_$1 -o /dev/null -- $$<
+else
+	$$(Q)afl-showmap -C -i $2 -o /dev/null -- $$<
+endif
+
+aflmin_$1: $$(addprefix $$(BUILDDIR)/,$1)
+ifneq ($$(wildcard $$(FUZZDIR)/afl_$1),)
+	$$(Q)afl-cmin -i $$(FUZZDIR)/afl_$1 -o $$(FUZZDIR)/aflmin_$1 -- $$<
+endif
+
+endef
